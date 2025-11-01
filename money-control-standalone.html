@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Money Control — No‑Build Standalone</title>
+<style>
+  :root{--bg:#f7f7f8;--panel:#fff;--ink:#111;--muted:#6b7280;--muted2:#9ca3af;--ok:#059669;--bad:#dc2626;--ring:#e5e7eb}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,system-ui,Segoe UI,Roboto,Arial}
+  .wrap{max-width:1200px;margin:0 auto;padding:20px}
+  h1{margin:0 0 4px;font-size:22px} .muted{color:var(--muted)} .small{font-size:12px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{background:#111;color:#fff;border:0;border-radius:12px;padding:10px 14px;cursor:pointer}
+  .btn.secondary{background:#fff;color:#111;border:1px solid var(--ring)}
+  .btn.ghost{background:transparent;color:#111;border:1px dashed var(--ring)}
+  .card{background:var(--panel);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.06);padding:16px}
+  .grid{display:grid;gap:12px} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)} .g6{grid-template-columns:repeat(6,1fr)}
+  label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  input,select{width:100%;padding:9px 10px;border-radius:12px;border:1px solid var(--ring);background:#fff}
+  table{width:100%;border-collapse:collapse} th,td{padding:10px 12px;text-align:left} thead{background:#f3f4f6;color:#374151}
+  tbody tr{border-bottom:1px solid #eee}
+  td.right,th.right{text-align:right}
+  .pill{border-radius:999px;padding:8px 12px;background:#fff;border:1px solid var(--ring);cursor:pointer}
+  .pill.active{background:#111;color:#fff;border-color:#111}
+  .stat .v{font-weight:700;font-size:18px} .stat .s{color:#9ca3af;font-size:12px}
+  .ok{color:#059669} .bad{color:#dc2626}
+  .actions button{border:1px solid var(--ring);background:#fff;border-radius:10px;padding:6px 10px;cursor:pointer}
+  .toolbar{gap:8px}
+  @media (max-width: 720px){ .g6{grid-template-columns:repeat(2,1fr)} .g4{grid-template-columns:repeat(2,1fr)} }
+  @media print{ @page{ size: A4 landscape; margin: 14mm } .no-print{display:none !important} body{background:#fff} .wrap{max-width:none;padding:0} .card{box-shadow:none} table{font-size:12px} }
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center;padding:16px}
+  .dialog{background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:18px;max-width:420px;width:100%}
+</style>
+</head>
+<body>
+<div id="login" class="modal" aria-modal="true" role="dialog">
+  <div class="dialog">
+    <h2 style="margin:0 0 6px">Money Control — Sign in</h2>
+    <p class="small muted" style="margin:0 0 10px">Local demo login (stored in this browser). Use any email; password is not validated in this preview.</p>
+    <div class="row" style="gap:8px;align-items:flex-end">
+      <div style="flex:1"><label>Email</label><input id="loginEmail" placeholder="you@company.com" /></div>
+      <div style="flex:1"><label>Password</label><input id="loginPass" type="password" placeholder="••••••" /></div>
+      <button id="loginBtn" class="btn">Continue</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" id="app" style="display:none">
+  <header class="row" style="justify-content:space-between;margin-bottom:16px">
+    <div>
+      <h1>Money Control</h1>
+      <div class="muted small">Multi-user (1–5) with last 4 digits, filters, CSV, and landscape PDF.</div>
+    </div>
+    <div class="row toolbar no-print">
+      <button id="exportBtn" class="btn secondary">Export CSV</button>
+      <label class="btn secondary" for="importCsv" style="cursor:pointer">Import CSV</label>
+      <input id="importCsv" type="file" accept=".csv" style="display:none" />
+      <button id="printBtn" class="btn secondary">PDF View (Print)</button>
+      <button id="signOutBtn" class="btn secondary">Sign out</button>
+    </div>
+  </header>
+
+  <section class="card no-print" style="margin-bottom:16px">
+    <div class="row" style="justify-content:space-between;align-items:end">
+      <div style="flex:1">
+        <div class="muted small" style="margin-bottom:6px">Active users (max 5). Active user and their <b>last 4</b> are recorded in every transaction.</div>
+        <div id="userPills" class="row"></div>
+      </div>
+      <form id="userForm" class="row" style="gap:8px;align-items:end">
+        <div>
+          <label>User</label>
+          <input id="userName" placeholder="e.g., Gabriel" maxlength="40" />
+        </div>
+        <div>
+          <label>Phone (last 4 or full)</label>
+          <input id="userPhone" placeholder="e.g., 4415" maxlength="20" />
+        </div>
+        <button class="btn ghost" type="submit" title="Add user">+ Add</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="grid g3" style="margin-bottom:16px">
+    <div class="card stat"><div class="muted">Deposits</div><div class="v" id="depTotal">$0.00</div><div class="s">Total income</div></div>
+    <div class="card stat"><div class="muted">Payments</div><div class="v" id="pagTotal">$0.00</div><div class="s">Total expenses</div></div>
+    <div class="card stat"><div class="muted">Balance</div><div class="v" id="balTotal">$0.00</div><div class="s">Net</div></div>
+  </section>
+
+  <section class="card no-print" style="margin-bottom:16px">
+    <h3 style="margin:0 0 8px">Filters</h3>
+    <div class="grid g4">
+      <div><label>Search</label><input id="q" placeholder="Party, notes, type…" /></div>
+      <div><label>From</label><input id="from" type="date" /></div>
+      <div><label>To</label><input id="to" type="date" /></div>
+      <div>
+        <label>User</label>
+        <select id="userFilter"><option value="">All</option></select>
+      </div>
+    </div>
+    <div style="margin-top:8px"><button id="resetFilters" class="btn secondary" type="button">Reset filters</button></div>
+  </section>
+
+  <section class="card no-print" style="margin-bottom:16px">
+    <h3 style="margin:0 0 8px">Add transaction</h3>
+    <form id="form" class="grid g6">
+      <div><label>Date</label><input id="fecha" type="date" required /></div>
+      <div><label>Type</label><select id="tipo"><option>Deposit</option><option>Payment</option></select></div>
+      <div><label>Amount (USD)</label><input id="monto" type="number" step="0.01" placeholder="0.00" required /></div>
+      <div><label>From/To</label><input id="dePara" placeholder="Source or payee" /></div>
+      <div><label>Performed by</label><input id="realizadoPor" placeholder="Optional" /></div>
+      <div><label>Notes</label><input id="notas" placeholder="Description / remarks" /></div>
+      <div style="grid-column:span 2 / span 2">
+        <label>Recorded by (active user)</label>
+        <input id="registradoPor" readonly class="small" />
+        <div class="small muted">Captured automatically from selected user.</div>
+      </div>
+      <div style="grid-column:span 2 / span 2">
+        <label>Last 4 (active user)</label>
+        <input id="registradoUlt4" readonly class="small" />
+        <div class="small muted">Stored for audit trail.</div>
+      </div>
+      <div style="grid-column:span 2 / span 2;display:flex;gap:8px;align-items:end">
+        <button class="btn" type="submit" id="submitBtn">Add</button>
+        <button class="btn secondary" type="button" id="cancelEdit" style="display:none">Cancel edit</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <div style="overflow:auto">
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Type</th>
+            <th class="right">Amount</</th>
+            <th>From/To</th>
+            <th>Performed by</th>
+            <th>Recorded by</th>
+            <th>Last 4</th>
+            <th>Notes</th>
+            <th class="right">Movement</th>
+            <th class="right">Balance</th>
+            <th class="no-print">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="muted small no-print" style="margin-top:14px">Rivers Landscape · Money Control — No‑Build Standalone</p>
+</div>
+
+<script>
+(function(){
+  const AUTH_KEY = 'mc_auth_v1';
+  const login = document.getElementById('login');
+  const app = document.getElementById('app');
+  const loginBtn = document.getElementById('loginBtn');
+  const loginEmail = document.getElementById('loginEmail');
+  const loginPass = document.getElementById('loginPass');
+  try { const u = JSON.parse(localStorage.getItem(AUTH_KEY)||'null'); if(u && u.email){ login.style.display='none'; app.style.display='block'; } } catch {}
+  loginBtn.onclick = ()=>{ const email=(loginEmail.value||'').trim(); if(!email) return alert('Enter email'); const u={ email }; localStorage.setItem(AUTH_KEY, JSON.stringify(u)); login.style.display='none'; app.style.display='block'; };
+  document.getElementById('signOutBtn').onclick = ()=>{ localStorage.removeItem(AUTH_KEY); location.reload(); };
+
+  const STORAGE = { entries:'mc_entries_nb1', users:'mc_users_nb1', active:'mc_active_user_nb1' };
+  const $ = (id)=>document.getElementById(id);
+  const state = {
+    users:[ {name:'Gabriel', last4:'4415'}, {name:'Marcos', last4:'4091'} ],
+    activeUser:{ name:'Gabriel', last4:'4415' },
+    entries:[
+      { id: uid(), date:'2025-10-28', type:'Deposit', amount:50000, party:'Initial capital', doer:'Gabriel', recordedBy:'Gabriel', last4:'4415', notes:'Bank deposit' },
+      { id: uid(), date:'2025-10-29', type:'Payment', amount:10000, party:'Mechanic', doer:'Gabriel', recordedBy:'Gabriel', last4:'4415', notes:'Truck service' },
+      { id: uid(), date:'2025-10-30', type:'Deposit', amount:7500, party:'Elms Client', doer:'Marcos', recordedBy:'Marcos', last4:'4091', notes:'Client partial' },
+      { id: uid(), date:'2025-10-31', type:'Payment', amount:2100, party:'Electrical material', doer:'Marcos', recordedBy:'Marcos', last4:'4091', notes:'Invoice #8841' },
+    ],
+    editId:null,
+  };
+  try{
+    const u = JSON.parse(localStorage.getItem(STORAGE.users)||'null'); if(Array.isArray(u)) state.users=u;
+    const a = JSON.parse(localStorage.getItem(STORAGE.active)||'null'); if(a && a.name) state.activeUser=a;
+    const e = JSON.parse(localStorage.getItem(STORAGE.entries)||'null'); if(Array.isArray(e)) state.entries=e;
+  }catch{}
+
+  const userPills=$('userPills'), userForm=$('userForm'), userName=$('userName'), userPhone=$('userPhone'), userFilter=$('userFilter');
+  const form=$('form'), fecha=$('fecha'), tipo=$('tipo'), monto=$('monto'), dePara=$('dePara'), realizadoPor=$('realizadoPor'), registradoPor=$('registradoPor'), registradoUlt4=$('registradoUlt4'), notas=$('notas'), submitBtn=$('submitBtn'), cancelEdit=$('cancelEdit');
+  const tbody=$('tbody'), q=$('q'), from=$('from'), to=$('to');
+  const depTotal=$('depTotal'), pagTotal=$('pagTotal'), balTotal=$('balTotal');
+
+  function uid(){ return 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
+  function num(v){ if(v==null||v==='') return 0; const x=Number(String(v).replace(/,/g,'')); return Number.isFinite(x)?x:0; }
+  function money(x){ x=Number(x||0); try{return x.toLocaleString(undefined,{style:'currency',currency:'USD'})}catch{return `$${x.toFixed(2)}`;} }
+  function save(){ try{ localStorage.setItem(STORAGE.users, JSON.stringify(state.users)); localStorage.setItem(STORAGE.active, JSON.stringify(state.activeUser)); localStorage.setItem(STORAGE.entries, JSON.stringify(state.entries)); }catch{} }
+
+  function renderUsers(){
+    userPills.innerHTML='';
+    state.users.forEach(u=>{
+      const el=document.createElement('div'); el.className='pill'+(u.name===state.activeUser.name?' active':''); el.textContent= u.name + (u.last4?` (•••${u.last4})`:'' ); el.onclick=()=>{ state.activeUser=u; registradoPor.value=u.name; registradoUlt4.value=u.last4||''; save(); render(); }; userPills.appendChild(el);
+    });
+    userFilter.innerHTML='<option value="">All</option>' + state.users.map(u=>`<option>${escapeHtml(u.name)}</option>`).join('');
+  }
+  userForm.addEventListener('submit', (ev)=>{ ev.preventDefault(); const name=(userName.value||'').trim(); const phone=(userPhone.value||'').trim(); if(!name) return alert('Enter user name'); if(state.users.find(u=>u.name===name)) return alert('User exists'); if(state.users.length>=5) return alert('Max 5 users'); const last4=(phone.match(/\d{4}$/)||[])[0]||''; if(!last4) return alert('Enter last 4'); const u={name,last4}; state.users.push(u); state.activeUser=u; userName.value=''; userPhone.value=''; save(); renderUsers(); registradoPor.value=u.name; registradoUlt4.value=u.last4; render(); });
+
+  function applyFilters(list){
+    let out=[...list].sort((a,b)=>{ const da=Date.parse(a.date||''); const db=Date.parse(b.date||''); if(isNaN(da)&&isNaN(db))return 0; if(isNaN(da))return 1; if(isNaN(db))return -1; return da-db; });
+    const s=(q.value||'').toLowerCase(); const f=from.value||''; const t=to.value||''; const uf=userFilter.value||'';
+    if(f) out=out.filter(e=>(e.date||'')>=f); if(t) out=out.filter(e=>(e.date||'')<=t); if(uf) out=out.filter(e=>(e.recordedBy||'')===uf);
+    if(s) out=out.filter(e=>[e.party,e.doer,e.notes,e.type,e.recordedBy,e.last4].some(x=>String(x||'').toLowerCase().includes(s)));
+    return out;
+  }
+  function compute(list){ const filtered=applyFilters(list); let running=0; const rows=filtered.map(e=>{ const sign=e.type==='Deposit'?1:-1; const mv=sign*num(e.amount); running+=mv; return {...e, move:mv, running}; }); const dep=filtered.reduce((a,e)=>a+(e.type==='Deposit'?num(e.amount):0),0); const pay=filtered.reduce((a,e)=>a+(e.type==='Payment'?num(e.amount):0),0); return {rows, totals:{dep,pay,balance:dep-pay}}; }
+
+  function render(){ const {rows, totals}=compute(state.entries); depTotal.textContent=money(totals.dep); pagTotal.textContent=money(totals.pay); balTotal.textContent=money(totals.balance); tbody.innerHTML=''; if(rows.length===0){ const tr=document.createElement('tr'); const td=document.createElement('td'); td.colSpan=11; td.innerHTML='<div class="muted" style="text-align:center;padding:24px">No transactions</div>'; tr.appendChild(td); tbody.appendChild(tr); } else { for(const r of rows){ const tr=document.createElement('tr'); tr.appendChild(cell(r.date)); tr.appendChild(cell(r.type)); tr.appendChild(cell(money(r.amount),'right')); tr.appendChild(cell(r.party)); tr.appendChild(cell(r.doer||'')); tr.appendChild(cell(r.recordedBy||'')); tr.appendChild(cell(r.last4||'')); tr.appendChild(cell(r.notes||'')); tr.appendChild(cell(money(r.move),'right '+(r.move>=0?'ok':'bad'))); tr.appendChild(cell(money(r.running),'right')); const act=cell('', 'actions no-print'); act.appendChild(btn('Edit',()=>startEdit(r.id))); act.appendChild(btn('Delete',()=>delRow(r.id))); tr.appendChild(act); tbody.appendChild(tr); } } }
+  function cell(text, cls=''){ const el=document.createElement('td'); if(cls) el.className=cls; el.textContent=String(text==null?'':text); return el; }
+  function btn(txt,on){ const b=document.createElement('button'); b.textContent=txt; b.onclick=on; b.style.marginRight='6px'; return b; }
+  function escapeHtml(s){ return String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",""":"&quot;"}[c])); }
+
+  form.addEventListener('submit',(ev)=>{ ev.preventDefault(); if(!fecha.value) return alert('Pick a date'); const amt=num(monto.value); if(!amt||amt<=0) return alert('Invalid amount'); const u=state.activeUser||{name:'',last4:''}; const payload={ id: state.editId||uid(), date:fecha.value, type:tipo.value, amount:amt, party:dePara.value, doer:(realizadoPor.value||''), recordedBy:u.name, last4:u.last4, notes:notas.value }; if(state.editId){ state.entries=state.entries.map(x=>x.id===state.editId?payload:x);} else { state.entries=[...state.entries, payload]; } state.editId=null; submitBtn.textContent='Add'; cancelEdit.style.display='none'; form.reset(); registradoPor.value=u.name; registradoUlt4.value=u.last4; save(); render(); });
+  function startEdit(id){ const e=state.entries.find(x=>x.id===id); if(!e) return; state.editId=id; fecha.value=e.date||''; tipo.value=e.type||'Deposit'; monto.value=e.amount??''; dePara.value=e.party||''; realizadoPor.value=e.doer||''; registradoPor.value=e.recordedBy||state.activeUser?.name||''; registradoUlt4.value=e.last4||state.activeUser?.last4||''; notas.value=e.notes||''; submitBtn.textContent='Save changes'; cancelEdit.style.display='inline-block'; }
+  cancelEdit.onclick=()=>{ state.editId=null; submitBtn.textContent='Add'; cancelEdit.style.display='none'; form.reset(); registradoPor.value=state.activeUser?.name||''; registradoUlt4.value=state.activeUser?.last4||''; };
+  function delRow(id){ if(!confirm('Delete this transaction?')) return; state.entries=state.entries.filter(x=>x.id!==id); save(); render(); }
+
+  ;[q,from,to,userFilter].forEach(el=> el && el.addEventListener('input', render));
+  document.getElementById('resetFilters').onclick=()=>{ q.value=''; from.value=''; to.value=''; userFilter.value=''; render(); };
+  document.getElementById('printBtn').onclick=()=>window.print();
+
+  document.getElementById('exportBtn').onclick=()=>{ const {rows}=compute(state.entries); const header=['Date','Type','Amount','From/To','Performed_by','Recorded_by','Last4','Notes','Movement','Balance']; const data=rows.map(r=>[r.date,r.type,r.amount,r.party,r.doer||'',r.recordedBy||'',r.last4||'',r.notes||'',r.move,r.running]); const csv=[header,...data].map(row=>row.map(x=>`"${String(x??'').replaceAll('"','""')}"`).join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='money_control.csv'; a.click(); URL.revokeObjectURL(url); };
+  document.getElementById('importCsv').onchange=(ev)=>{ const file=ev.target.files&&ev.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ const text=String(reader.result||''); const lines=text.split(/\r?\n/).filter(l=>l.trim().length>0); if(lines.length<=1) return alert('Empty CSV'); const header=parseCsvLine(lines[0]).map(h=>h.trim().toLowerCase()); const idx={ date:header.indexOf('date'), type:header.indexOf('type'), amount:header.indexOf('amount'), party:header.indexOf('from/to'), doer:header.indexOf('performed_by'), rec:header.indexOf('recorded_by'), last4:header.indexOf('last4'), notes:header.indexOf('notes') }; const out=[]; for(let i=1;i<lines.length;i++){ const c=parseCsvLine(lines[i]); out.push({ id: uid(), date:c[idx.date]||'', type:c[idx.type]||'Deposit', amount: num(c[idx.amount]), party:c[idx.party]||'', doer:c[idx.doer]||'', recordedBy:c[idx.rec]||'', last4:c[idx.last4]||'', notes:c[idx.notes]||'' }); } state.entries=[...state.entries,...out]; save(); render(); ev.target.value=''; }; reader.readAsText(file); };
+  function parseCsvLine(line){ const out=[]; let cur='', q=false; for(let i=0;i<line.length;i++){ const ch=line[i]; if(ch==='"'){ if(q && line[i+1]==='"'){ cur+='"'; i++; } else { q=!q; } } else if(ch===',' && !q){ out.push(cur); cur=''; } else { cur+=ch; } } out.push(cur); return out; }
+
+  registradoPor.value = state.activeUser?.name || '';
+  registradoUlt4.value = state.activeUser?.last4 || '';
+  renderUsers();
+  render();
+})();
+</script>
+</body>
+</html>
